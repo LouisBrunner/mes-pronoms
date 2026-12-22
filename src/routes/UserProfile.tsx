@@ -13,6 +13,9 @@ import {
 } from "@/logic/atproto/client.ts";
 import { recordToStorage } from "@/logic/atproto/record.ts";
 import { PronounStore } from "@/logic/storage/store.ts";
+import { emptyStorage } from "@/logic/storage/types.ts";
+
+const DID_PATTERN = /^did:(plc|web):[A-Za-z0-9._:%-]+$/;
 
 const ProfileHeader = ({ profile }: { profile: BskyProfile | undefined }) => (
 	<div className="mx-auto flex max-w-5xl items-center gap-3 px-4 pt-5">
@@ -25,12 +28,12 @@ const ProfileHeader = ({ profile }: { profile: BskyProfile | undefined }) => (
 		) : (
 			<UserRound className="size-12 rounded-full bg-muted p-2" />
 		)}
-		<div>
-			<p className="font-semibold leading-tight">
+		<div className="min-w-0">
+			<p className="truncate font-semibold leading-tight">
 				{profile?.displayName ?? profile?.handle ?? "..."}
 			</p>
 			{profile?.displayName ? (
-				<p className="text-muted-foreground text-sm leading-tight">
+				<p className="truncate text-muted-foreground text-sm leading-tight">
 					@{profile.handle}
 				</p>
 			) : null}
@@ -44,10 +47,20 @@ export const UserProfile = () => {
 	const selections = useAllPronouns(store);
 	const [profile, setProfile] = useState<BskyProfile | undefined>();
 	const [notFound, setNotFound] = useState(false);
+	const [loadFailed, setLoadFailed] = useState(false);
 	const [loading, setLoading] = useState(true);
 
 	useEffect(() => {
 		if (!did) {
+			return;
+		}
+		setNotFound(false);
+		setLoadFailed(false);
+		setProfile(undefined);
+		store.load(emptyStorage());
+		if (!DID_PATTERN.test(did)) {
+			setNotFound(true);
+			setLoading(false);
 			return;
 		}
 		let cancelled = false;
@@ -66,7 +79,7 @@ export const UserProfile = () => {
 			})
 			.catch(() => {
 				if (!cancelled) {
-					setNotFound(true);
+					setLoadFailed(true);
 				}
 			})
 			.finally(() => {
@@ -81,6 +94,24 @@ export const UserProfile = () => {
 
 	if (loading) {
 		return <Layout>{null}</Layout>;
+	}
+
+	if (loadFailed) {
+		return (
+			<Layout title={profile?.handle}>
+				<ProfileHeader profile={profile} />
+				<main className="mx-auto max-w-xl p-4">
+					<Alert variant="destructive">
+						<AlertCircleIcon />
+						<AlertTitle>Erreur de chargement</AlertTitle>
+						<AlertDescription>
+							Impossible de charger ce profil pour le moment. Réessayez plus
+							tard.
+						</AlertDescription>
+					</Alert>
+				</main>
+			</Layout>
+		);
 	}
 
 	if (notFound) {

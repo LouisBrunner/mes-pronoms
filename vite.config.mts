@@ -35,7 +35,7 @@ export default defineConfig(() => ({
 				"default-src": ["'none'"],
 				"font-src": ["'self'"],
 				"form-action": ["'self'"],
-				"img-src": ["'self'", "https:"],
+				"img-src": ["'self'", "https://cdn.bsky.app"],
 				"object-src": ["'none'"],
 				"script-src": ["'self'", "https://static.cloudflareinsights.com"],
 				"style-src": ["'self'", "'unsafe-inline'"],
@@ -46,5 +46,8 @@ export default defineConfig(() => ({
 	],
 	resolve: {
 		tsconfigPaths: true,
+	},
+	server: {
+		strictPort: true,
 	},
 }));

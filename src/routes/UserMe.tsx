@@ -1,5 +1,5 @@
 import { LogOut, Save, Share2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import { toast } from "sonner";
 import { LoginModal } from "@/components/atproto/LoginModal.tsx";
 import { Copiable } from "@/components/common/Copiable.tsx";
@@ -14,89 +14,30 @@ import {
 import { Spinner } from "@/components/ui/spinner.tsx";
 import { baseURL } from "@/config.ts";
 import { useAllPronouns } from "@/hooks/useAllPronouns.ts";
+import { useAllValid } from "@/hooks/useAllValid.ts";
 import { useAtprotoSession } from "@/hooks/useAtprotoSession.ts";
-import { getPronomsRecord, savePronomsRecord } from "@/logic/atproto/client.ts";
-import type { PronomsRecord } from "@/logic/atproto/record.ts";
-import { recordToStorage, storageToRecord } from "@/logic/atproto/record.ts";
-import { type PronounKind, PronounList } from "@/logic/pronouns/index.ts";
+import { useProfileRecord } from "@/hooks/useProfileRecord.ts";
 import { PronounStore } from "@/logic/storage/store.ts";
 
 export const UserMe = () => {
 	const auth = useAtprotoSession();
 	const store = useRef(new PronounStore()).current;
 	const selections = useAllPronouns(store);
-	const [isValid, setValid] = useState(true);
-	const [existing, setExisting] = useState<PronomsRecord | undefined>();
-	const [loadingRecord, setLoadingRecord] = useState(true);
-	const [saving, setSaving] = useState(false);
-	const validPronouns = useRef<Partial<Record<PronounKind, boolean>>>({});
-
-	const did = auth.status === "signedIn" ? auth.session.did : undefined;
-
-	useEffect(() => {
-		if (!did) {
-			return;
-		}
-		let cancelled = false;
-		setLoadingRecord(true);
-		getPronomsRecord(did)
-			.then((record) => {
-				if (cancelled) {
-					return;
-				}
-				if (record) {
-					setExisting(record);
-					store.load(recordToStorage(record));
-				}
-			})
-			.finally(() => {
-				if (!cancelled) {
-					setLoadingRecord(false);
-				}
-			});
-		return (): void => {
-			cancelled = true;
-		};
-	}, [did, store]);
-
-	const setValidFor = useCallback(
-		(pronoun: PronounKind, valid: boolean): void => {
-			validPronouns.current[pronoun] = valid;
-			const reduced = PronounList.reduce<boolean>(
-				(allValid: boolean, kind: PronounKind): boolean =>
-					(validPronouns.current[kind] ?? false) && allValid,
-				true,
-			);
-			setValid(reduced);
-		},
-		[],
+	const { isValid, setValidFor } = useAllValid();
+	const { loading, loadFailed, saving, save } = useProfileRecord(
+		auth.status === "signedIn" ? auth.session : undefined,
+		store,
 	);
 
-	const onSave = useCallback(async (): Promise<void> => {
-		if (auth.status !== "signedIn") {
-			return;
-		}
-		setSaving(true);
+	const onSignOut = async (): Promise<void> => {
 		try {
-			const now = new Date().toISOString();
-			const record = storageToRecord(
-				{ pronouns: store.getAll() },
-				{ createdAt: existing?.createdAt ?? now, updatedAt: now },
-			);
-			await savePronomsRecord(auth.session, record);
-			setExisting(record);
-			toast.success("Profil enregistré");
+			await auth.signOut();
 		} catch (err) {
-			toast.error("Erreur lors de l'enregistrement", { description: `${err}` });
-		} finally {
-			setSaving(false);
+			toast.error("Erreur lors de la déconnexion", { description: `${err}` });
 		}
-	}, [auth, store, existing]);
+	};
 
-	if (
-		auth.status === "loading" ||
-		(auth.status === "signedIn" && loadingRecord)
-	) {
+	if (auth.status === "loading" || (auth.status === "signedIn" && loading)) {
 		return (
 			<PronounsLayout menuItems={null} store={store}>
 				{() => null}
@@ -126,8 +67,8 @@ export const UserMe = () => {
 			</Popover>
 
 			<TooltipButton
-				disabled={!isValid || saving}
-				onClick={onSave}
+				disabled={!isValid || saving || loadFailed}
+				onClick={save}
 				size="icon"
 				tooltip="Enregistrer"
 				variant="ghost"
@@ -136,7 +77,7 @@ export const UserMe = () => {
 			</TooltipButton>
 
 			<TooltipButton
-				onClick={auth.signOut}
+				onClick={onSignOut}
 				size="icon"
 				tooltip="Se déconnecter"
 				variant="ghost"

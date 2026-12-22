@@ -1,9 +1,6 @@
 import type { OAuthSession } from "@atproto/oauth-client-browser";
 import { useCallback, useEffect, useState } from "react";
-import {
-	getOAuthClient,
-	signIn as startSignIn,
-} from "@/logic/atproto/oauth.ts";
+import { getOAuthClient, signIn } from "@/logic/atproto/oauth.ts";
 
 export type AtprotoSessionState =
 	| { status: "loading" }
@@ -44,14 +41,13 @@ export const useAtprotoSession = (): UseAtprotoSession => {
 		};
 	}, []);
 
-	const signIn = useCallback(async (handle: string): Promise<void> => {
-		await startSignIn(handle);
-	}, []);
-
 	const signOut = useCallback(async (): Promise<void> => {
 		if (state.status === "signedIn") {
-			await state.session.signOut();
-			setState({ status: "signedOut" });
+			try {
+				await state.session.signOut();
+			} finally {
+				setState({ status: "signedOut" });
+			}
 		}
 	}, [state]);
 

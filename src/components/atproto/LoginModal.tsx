@@ -7,25 +7,37 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog.tsx";
-import { Field, FieldLabel } from "@/components/ui/field.tsx";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field.tsx";
 import { Input } from "@/components/ui/input.tsx";
 
 export type LoginModalProps = {
 	onSignIn: (handle: string) => Promise<void>;
 };
 
+const HANDLE_OR_DID =
+	/^(?:did:(?:plc|web):[A-Za-z0-9._:%-]+|(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)$/;
+
 export const LoginModal = ({ onSignIn }: LoginModalProps) => {
 	const [handle, setHandle] = useState("");
 	const [pending, setPending] = useState(false);
+	const [error, setError] = useState<string | undefined>();
 	const id = useId();
+	const trimmed = handle.trim();
 
 	const onSubmit = (e: FormEvent<HTMLFormElement>): void => {
 		e.preventDefault();
-		if (!handle || pending) {
+		if (!trimmed || pending) {
 			return;
 		}
+		const identifier = trimmed.replace(/^@/, "");
+		if (!HANDLE_OR_DID.test(identifier)) {
+			setError("Identifiant invalide (ex. vous.bsky.social)");
+			return;
+		}
+		setError(undefined);
 		setPending(true);
-		onSignIn(handle.trim().replace(/^@/, "")).catch(() => {
+		onSignIn(identifier).catch((err) => {
+			setError(`Échec de la connexion : ${err}`);
 			setPending(false);
 		});
 	};
@@ -51,8 +63,9 @@ export const LoginModal = ({ onSignIn }: LoginModalProps) => {
 							placeholder="@vous.bsky.social"
 							value={handle}
 						/>
+						{error ? <FieldError>{error}</FieldError> : null}
 					</Field>
-					<Button disabled={!handle || pending} type="submit">
+					<Button disabled={!trimmed || pending} type="submit">
 						{pending ? "Redirection..." : "Se connecter"}
 					</Button>
 				</form>

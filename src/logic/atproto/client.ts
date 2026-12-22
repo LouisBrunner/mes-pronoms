@@ -1,6 +1,10 @@
-import { Agent } from "@atproto/api";
+import { Agent, XRPCError } from "@atproto/api";
 import type { OAuthSession } from "@atproto/oauth-client-browser";
-import { PRONOMS_NSID, type PronomsRecord } from "@/logic/atproto/record.ts";
+import {
+	PRONOMS_NSID,
+	type PronomsRecord,
+	parseRecord,
+} from "@/logic/atproto/record.ts";
 
 const PUBLIC_APPVIEW = "https://public.api.bsky.app";
 
@@ -32,9 +36,12 @@ export const getPronomsRecord = async (
 			repo: did,
 			rkey: "self",
 		});
-		return data.value as PronomsRecord;
-	} catch {
-		return undefined;
+		return parseRecord(data.value);
+	} catch (err) {
+		if (err instanceof XRPCError && err.error === "RecordNotFound") {
+			return;
+		}
+		throw err;
 	}
 };
 
